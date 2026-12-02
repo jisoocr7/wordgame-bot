@@ -2,191 +2,236 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
+<title>Ember Words — forge words, feed the fire</title>
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Ember Words — forge words from hot letters</title>
-<link rel="icon" href="data:,">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%F0%9F%94%A5%3C/text%3E%3C/svg%3E">
 <style>
   :root {
-    --ink: #f5ead9;
-    --dim: #c9b69a;
-    --bg: #17100b;
-    --panel: #241811;
-    --panel2: #2f2015;
-    --line: #4a3220;
-    --ember: #ff8a2a;
-    --flame: #ffc23d;
-    --hot: #ff5a1f;
-    --good: #8fe388;
-    --bad: #ff6b5e;
-    --tile: #3a2415;
+    --bg: #17100c;
+    --panel: #241a13;
+    --panel2: #2e2117;
+    --ink: #f5e9d6;
+    --muted: #c9a87c;
+    --line: #4a3423;
+    --cold: #8d8578;
+    --warm: #ff8c2e;
+    --hot: #ff3b1f;
+    --gold: #ffc857;
+    --good: #7dd87d;
+    --bad: #ff7a6b;
   }
   * { box-sizing: border-box; }
-  html, body { margin: 0; height: 100%; background: var(--bg); color: var(--ink);
-    font-family: system-ui, -apple-system, "Segoe UI", sans-serif; }
-  #app { max-width: 1020px; margin: 0 auto; padding: 18px 24px 24px; min-height: 100%; }
-  header { display: flex; align-items: baseline; justify-content: space-between; gap: 16px;
-    border-bottom: 2px solid var(--line); padding-bottom: 10px; }
-  h1 { font-family: Georgia, "Times New Roman", serif; font-size: 40px; margin: 0;
-    color: var(--flame); letter-spacing: 1px; }
-  h1 .sub { display: block; font-size: 15px; font-family: system-ui, sans-serif;
-    color: var(--dim); letter-spacing: 2px; text-transform: uppercase; margin-top: 2px; }
-  .meters { display: flex; gap: 18px; align-items: baseline; }
-  .meters .m { text-align: right; }
-  .meters .m b { font-size: 30px; }
-  .meters .m span { display: block; font-size: 11px; letter-spacing: 2px;
-    text-transform: uppercase; color: var(--dim); }
-  #timerbar { height: 10px; background: #33221666; border: 1px solid var(--line);
-    border-radius: 5px; margin: 12px 0 4px; overflow: hidden; }
-  #timerfill { height: 100%; width: 100%; background: linear-gradient(90deg, var(--ember), var(--flame)); }
-  #timertext { font-size: 13px; color: var(--dim); }
-  #target { font-size: 13px; color: var(--dim); margin-top: 2px; }
-  #target b { color: var(--flame); }
-
-  /* The rack of letter tiles. */
-  #rack { display: flex; gap: 10px; justify-content: center; margin: 26px 0 8px; }
-  .tile { width: 92px; height: 104px; border-radius: 12px; background: var(--tile);
-    border: 2px solid var(--line); display: flex; flex-direction: column; align-items: center;
-    justify-content: center; cursor: pointer; user-select: none; position: relative;
-    transition: transform .08s ease, border-color .08s ease; }
-  .tile:hover { transform: translateY(-4px); border-color: var(--ember); }
-  .tile.used { opacity: .28; cursor: default; transform: none; }
-  .tile .letter { font-family: Georgia, serif; font-size: 46px; line-height: 1; font-weight: bold; }
-  .tile .value { position: absolute; top: 6px; right: 9px; font-size: 13px; color: var(--dim); }
-  .tile .heat { margin-top: 6px; font-size: 15px; letter-spacing: 2px; color: #6b4a2e; }
-  .tile.heat1 { border-color: #a85a18; background: #4a2a12; }
-  .tile.heat1 .heat { color: var(--ember); }
-  .tile.heat2 { border-color: var(--hot); background: #57200d;
-    box-shadow: 0 0 18px #ff5a1f55; }
-  .tile.heat2 .heat { color: var(--hot); }
-  .tile.heat2 .letter { color: #ffd9a0; }
-
-  #current { min-height: 74px; text-align: center; margin: 6px 0 2px; }
-  #current .word { font-family: Georgia, serif; font-size: 52px; letter-spacing: 8px;
-    font-weight: bold; }
-  #current .word:empty::before { content: "type letters or click tiles"; font-size: 20px;
-    letter-spacing: 1px; color: #7a6248; font-family: system-ui, sans-serif; }
-  #current .worth { font-size: 16px; color: var(--flame); margin-top: 2px; }
-  #hint { text-align: center; color: var(--dim); font-size: 14px; margin: 2px 0 14px; }
-  #hint kbd { background: var(--panel2); border: 1px solid var(--line); border-radius: 4px;
-    padding: 1px 6px; font-family: inherit; }
-  #message { text-align: center; min-height: 26px; font-size: 17px; font-weight: 600; }
-  #message.good { color: var(--good); }
-  #message.bad { color: var(--bad); }
-  #message.info { color: var(--flame); }
-
-  #logwrap { display: flex; gap: 20px; margin-top: 10px; }
-  #log { flex: 1; background: var(--panel); border: 1px solid var(--line); border-radius: 12px;
-    padding: 12px 16px; min-height: 150px; }
-  #log h2, #bestword h2 { font-size: 12px; letter-spacing: 2px; text-transform: uppercase;
-    color: var(--dim); margin: 0 0 8px; }
-  #log ul { list-style: none; margin: 0; padding: 0; font-size: 17px; }
-  #log li { padding: 3px 0; border-bottom: 1px dashed #3d2a18; display: flex;
-    justify-content: space-between; }
-  #log li .pts { color: var(--flame); font-weight: 700; }
-  #log li.burn { color: var(--bad); font-size: 14px; }
-  #log .empty { color: #7a6248; font-size: 15px; }
-  #bestword { width: 250px; background: var(--panel); border: 1px solid var(--line);
-    border-radius: 12px; padding: 12px 16px; }
-  #bestword .bw { font-family: Georgia, serif; font-size: 30px; font-weight: bold; }
-  #bestword .bp { color: var(--flame); font-size: 16px; margin-top: 4px; }
-  #bestword .none { color: #7a6248; font-size: 15px; }
-
-  .btnrow { display: flex; gap: 10px; justify-content: center; margin-top: 16px; }
-  button { background: var(--ember); color: #241207; border: none; border-radius: 8px;
-    padding: 10px 20px; font-size: 16px; font-weight: 700; cursor: pointer; }
-  button.ghost { background: transparent; color: var(--ink); border: 1px solid var(--line); }
-  button:hover { filter: brightness(1.12); }
-
-  /* Overlays: title / how-to-play and end of round. */
-  .overlay { position: fixed; inset: 0; background: #120b06ee; display: flex;
-    align-items: center; justify-content: center; z-index: 10; }
-  .overlay[hidden] { display: none; }
-  .card { width: 640px; max-width: 92vw; background: var(--panel); border: 2px solid var(--line);
-    border-radius: 16px; padding: 26px 32px; }
-  .card h2 { font-family: Georgia, serif; font-size: 34px; color: var(--flame); margin: 0 0 4px; }
-  .card h3 { font-size: 13px; letter-spacing: 2px; text-transform: uppercase; color: var(--dim);
-    margin: 18px 0 6px; }
-  .card p, .card li { font-size: 16px; line-height: 1.5; }
-  .card ul { margin: 0; padding-left: 20px; }
-  .card .twist { border-left: 4px solid var(--ember); padding-left: 12px; }
-  .card .big { font-family: Georgia, serif; font-size: 44px; text-align: center; margin: 8px 0; }
-  .card .rank { text-align: center; color: var(--flame); font-size: 20px; font-weight: 700; }
-  .card .stats { display: flex; justify-content: space-around; text-align: center; margin: 14px 0; }
-  .card .stats b { display: block; font-size: 30px; }
-  .card .stats span { font-size: 12px; letter-spacing: 1px; text-transform: uppercase;
-    color: var(--dim); }
-  .shake { animation: shake .3s ease; }
-  @keyframes shake { 0%,100% { transform: translateX(0); } 25% { transform: translateX(-7px); }
-    75% { transform: translateX(7px); } }
-  #status { position: absolute; width: 1px; height: 1px; overflow: hidden;
-    clip-path: inset(50%); white-space: nowrap; }
+  body {
+    margin: 0;
+    background: radial-gradient(1200px 700px at 50% -10%, #3a1f10 0%, var(--bg) 60%);
+    color: var(--ink);
+    font-family: Georgia, 'Times New Roman', serif;
+    min-height: 100vh;
+  }
+  #app { max-width: 860px; margin: 0 auto; padding: 20px 18px 40px; }
+  header { text-align: center; margin-bottom: 14px; }
+  h1 { margin: 0; font-size: 44px; letter-spacing: 2px; color: var(--gold); text-shadow: 0 0 24px rgba(255, 140, 46, .55); }
+  .tagline { margin: 4px 0 0; color: var(--muted); font-style: italic; font-size: 17px; }
+  .stats {
+    display: flex; gap: 12px; justify-content: center; margin-top: 14px;
+  }
+  .stat {
+    background: var(--panel); border: 1px solid var(--line); border-radius: 10px;
+    padding: 8px 18px; min-width: 130px; text-align: center;
+  }
+  .stat-label { display: block; font-size: 12px; letter-spacing: 2px; text-transform: uppercase; color: var(--muted); }
+  .stat-value { font-size: 26px; font-weight: bold; }
+  #time.low { color: var(--bad); }
+  #rank-next { display: block; margin-top: 6px; font-size: 13px; color: var(--muted); }
+  .board { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 18px; }
+  #rack { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; margin: 6px 0 14px; }
+  .tile {
+    width: 72px; height: 82px; border-radius: 10px; cursor: pointer;
+    border: 2px solid #5c4a38; background: linear-gradient(#3a2f24, #2a211a);
+    color: var(--ink); position: relative; font-family: inherit;
+    transition: transform .08s ease, box-shadow .15s ease;
+  }
+  .tile:hover { transform: translateY(-3px); }
+  .tile-letter { font-size: 34px; font-weight: bold; display: block; line-height: 1.1; }
+  .tile-mult {
+    position: absolute; right: 6px; top: 5px; font-size: 12px; font-weight: bold;
+    background: rgba(0,0,0,.45); border-radius: 6px; padding: 1px 6px; color: #ddd;
+  }
+  .tile.warm { border-color: var(--warm); box-shadow: 0 0 16px rgba(255, 140, 46, .55); }
+  .tile.warm .tile-letter { color: #ffd9a8; }
+  .tile.warm .tile-mult { color: var(--warm); }
+  .tile.hot {
+    border-color: var(--hot);
+    box-shadow: 0 0 22px rgba(255, 59, 31, .8);
+    animation: flicker 1.1s ease-in-out infinite alternate;
+  }
+  .tile.hot .tile-letter { color: #ffb3a3; }
+  .tile.hot .tile-mult { color: var(--hot); }
+  @keyframes flicker { from { box-shadow: 0 0 14px rgba(255,59,31,.55); } to { box-shadow: 0 0 28px rgba(255,59,31,.95); } }
+  .tile.picked { transform: translateY(-8px); outline: 3px solid var(--gold); }
+  #current {
+    min-height: 54px; display: flex; gap: 8px; align-items: center; justify-content: center;
+    background: var(--panel2); border: 1px dashed var(--line); border-radius: 10px; padding: 8px;
+  }
+  .current-hint { color: var(--muted); font-style: italic; }
+  .word-letter {
+    font-size: 30px; font-weight: bold; padding: 2px 10px; border-radius: 8px;
+    background: #3a2f24; border: 1px solid #5c4a38; position: relative;
+  }
+  .word-letter.warm { color: #ffd9a8; border-color: var(--warm); }
+  .word-letter.hot { color: #ffb3a3; border-color: var(--hot); }
+  .word-mult { font-size: 12px; vertical-align: super; color: var(--gold); margin-left: 2px; }
+  .word-preview { font-size: 20px; color: var(--gold); font-weight: bold; }
+  .message { min-height: 26px; text-align: center; margin: 12px 0 4px; font-size: 16px; }
+  .message.good { color: var(--good); }
+  .message.bad { color: var(--bad); }
+  .controls { display: flex; gap: 10px; justify-content: center; margin-top: 10px; }
+  button.action {
+    font-family: inherit; font-size: 17px; padding: 10px 22px; border-radius: 10px;
+    border: 1px solid var(--line); background: var(--panel2); color: var(--ink); cursor: pointer;
+  }
+  button.action:hover { border-color: var(--gold); }
+  button.action.primary { background: #7a2d12; border-color: var(--warm); font-weight: bold; }
+  .legend { text-align: center; color: var(--muted); font-size: 14px; margin-top: 12px; }
+  .legend b { color: var(--ink); }
+  .legend .warm-dot { color: var(--warm); font-weight: bold; }
+  .legend .hot-dot { color: var(--hot); font-weight: bold; }
+  .legend.heat-danger { color: #ffb3a3; font-weight: bold; }
+  #words { margin-top: 18px; }
+  #words h2 { font-size: 18px; margin: 0 0 6px; color: var(--muted); letter-spacing: 1px; text-transform: uppercase; }
+  #word-count { font-size: 13px; color: var(--muted); }
+  #wordlist { list-style: none; margin: 8px 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 8px; }
+  .word-entry {
+    background: var(--panel2); border: 1px solid var(--line); border-radius: 8px;
+    padding: 5px 12px; font-size: 16px;
+  }
+  .word-entry-points { color: var(--gold); font-weight: bold; margin-left: 8px; }
+  .word-empty { color: var(--muted); font-style: italic; }
+  .overlay {
+    position: fixed; inset: 0; background: rgba(10, 6, 4, .88);
+    display: flex; align-items: center; justify-content: center; z-index: 10; padding: 20px;
+  }
+  .overlay.hidden { display: none; }
+  .card {
+    background: var(--panel); border: 1px solid var(--line); border-radius: 16px;
+    max-width: 620px; width: 100%; padding: 28px 30px; max-height: 90vh; overflow: auto;
+  }
+  .card h2 { margin: 0 0 4px; font-size: 30px; color: var(--gold); }
+  .card h3 { margin: 18px 0 6px; font-size: 17px; letter-spacing: 1px; text-transform: uppercase; color: var(--muted); }
+  .card p, .card li { font-size: 16px; line-height: 1.55; }
+  .card ul { margin: 6px 0; padding-left: 22px; }
+  .card kbd {
+    background: #3a2f24; border: 1px solid #5c4a38; border-bottom-width: 3px;
+    border-radius: 6px; padding: 1px 8px; font-family: inherit; font-size: 14px;
+  }
+  .rank-table { width: 100%; border-collapse: collapse; margin: 6px 0; }
+  .rank-table td { padding: 4px 8px; font-size: 16px; border-bottom: 1px solid var(--line); }
+  .rank-table td:last-child { text-align: right; color: var(--gold); }
+  .big-btn {
+    display: block; margin: 20px auto 0; font-family: inherit; font-size: 20px; font-weight: bold;
+    padding: 13px 34px; border-radius: 12px; cursor: pointer;
+    background: #7a2d12; border: 2px solid var(--warm); color: #ffe9c9;
+  }
+  .big-btn:hover { box-shadow: 0 0 22px rgba(255, 140, 46, .6); }
+  .final-line { font-size: 20px; text-align: center; margin: 8px 0; }
+  .final-line b { color: var(--gold); }
+  .final-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 14px; }
+  .final-cell { background: var(--panel2); border: 1px solid var(--line); border-radius: 10px; padding: 10px; text-align: center; }
+  .final-cell .stat-label { margin-bottom: 2px; }
+  .final-cell .stat-value { font-size: 22px; }
 </style>
 </head>
 <body>
 <div id="app">
   <header>
-    <h1>EMBER WORDS<span class="sub">forge words from hot letters</span></h1>
-    <div class="meters">
-      <div class="m"><b id="score">0</b><span>score</span></div>
-      <div class="m"><b id="words">0</b><span>words</span></div>
-      <div class="m"><b id="best">0</b><span>best</span></div>
+    <h1>🔥 Ember Words</h1>
+    <p class="tagline">Forge words from the rack. Feed the fire before it cools.</p>
+    <div class="stats">
+      <div class="stat"><span class="stat-label">Score</span><span class="stat-value" id="score">0</span></div>
+      <div class="stat"><span class="stat-label">Rank</span><span class="stat-value" id="rank">Apprentice</span><span id="rank-next"></span></div>
+      <div class="stat"><span class="stat-label">Time left</span><span class="stat-value" id="time">1:30</span></div>
     </div>
   </header>
-  <div id="timerbar"><div id="timerfill"></div></div>
-  <div id="timertext">90 seconds on the clock — forge as many words as you can.</div>
-  <div id="target">Next rank: <b>Smith at 60</b> · Master Smith at 120 · Legend at 200</div>
 
-  <div id="rack" role="group" aria-label="letter rack"></div>
-  <div id="current"><div class="word" id="currentword"></div><div class="worth" id="currentworth"></div></div>
-  <div id="hint">Type letters or click tiles &nbsp;·&nbsp; <kbd>Enter</kbd> forge &nbsp;·&nbsp; <kbd>Backspace</kbd> undo &nbsp;·&nbsp; <kbd>Esc</kbd> clear</div>
-  <div id="message" role="status"></div>
-
-  <div id="logwrap">
-    <div id="log"><h2>Forged words</h2><ul id="loglist"><li class="empty">No words yet — forge your first one.</li></ul></div>
-    <div id="bestword"><h2>Best word</h2><div id="bestwordbody"><div class="none">Nothing forged yet.</div></div></div>
+  <div class="board">
+    <div id="rack" role="group" aria-label="Letter rack"></div>
+    <div id="current" aria-live="polite"></div>
+    <p class="message info" id="message"></p>
+    <div class="controls">
+      <button class="action primary" id="forgeBtn" type="button">Forge word ⏎</button>
+      <button class="action" id="clearBtn" type="button">Clear ⎋</button>
+      <button class="action" id="helpBtn" type="button">How to play</button>
+    </div>
+    <p class="legend">
+      <b>Cold</b> ×1 &nbsp;·&nbsp; <span class="warm-dot">Warm ×2</span> &nbsp;·&nbsp;
+      <span class="hot-dot">Red-hot ×3 — forge once more and it burns out</span>
+    </p>
+    <p class="legend" id="heat-status" aria-live="polite"></p>
   </div>
-  <div class="btnrow">
-    <button id="btn-howto" class="ghost" type="button">How to play</button>
-    <button id="btn-new" class="ghost" type="button">New round</button>
+
+  <div id="words">
+    <h2>Forged words <span id="word-count"></span></h2>
+    <ul id="wordlist"></ul>
   </div>
 </div>
 
-<div class="overlay" id="title-screen">
+<div class="overlay" id="howto">
   <div class="card">
-    <h2>Ember Words</h2>
-    <p>Forge words from a rack of glowing letters before the 90-second timer burns out.</p>
+    <h2>🔥 Ember Words</h2>
+    <p><b>A 90-second word game.</b> You have an 8-tile letter rack and a forge.
+    Build words from the rack and forge them before the clock runs out.</p>
+
     <h3>How to play</h3>
     <ul>
-      <li><b>Type letters</b> on your keyboard or <b>click tiles</b> to build a word. <b>Enter</b> forges it.</li>
-      <li>A forged word must be <b>3+ letters</b>, in the wordbook, and use each tile at most once.</li>
-      <li>Every letter has a point value. <b>Longer words and rarer letters score more.</b></li>
+      <li><b>Build a word:</b> type letters on your keyboard, or click tiles.</li>
+      <li><b>Forge it:</b> press <kbd>Enter</kbd> (or the Forge button). Words must be
+      in the wordbook and at least 3 letters long.</li>
+      <li><b>Change your mind:</b> <kbd>Backspace</kbd> drops the last letter,
+      <kbd>Esc</kbd> clears the word.</li>
+      <li><b>Score:</b> each letter is worth its value; longer words (6+ letters)
+      earn a +5 bonus.</li>
     </ul>
+
     <h3>The twist — hot letters</h3>
-    <p class="twist">A letter you forge <b>heats up</b>: warm letters score <b>double</b>, red-hot letters score <b>triple</b>.
-    Letters you leave alone <b>cool down</b>. But a red-hot letter forged once more <b>burns out</b> and is replaced
-    by a fresh cold letter. Ride the heat for big scores — or play it cool and keep your best letters.</p>
+    <ul>
+      <li>Every letter you forge <b>heats up</b> one step: cold → warm → red-hot.</li>
+      <li><b>Warm</b> letters score <b>double</b>, <b>red-hot</b> letters score <b>triple</b>.</li>
+      <li>Letters you leave alone <b>cool down</b> one step after each forge.</li>
+      <li>A red-hot letter forged once more <b>burns out</b> and is replaced by a
+      fresh cold letter from the bag — use your hottest letters before they go.</li>
+    </ul>
+
     <h3>Ranks</h3>
-    <p>Apprentice under 60 · <b>Smith</b> at 60 · <b>Master Smith</b> at 120 · <b>Legend</b> at 200.</p>
-    <div class="btnrow"><button id="btn-start" type="button">Start forging — 90 seconds</button></div>
+    <table class="rank-table">
+      <tr><td>Apprentice</td><td>0 pts</td></tr>
+      <tr><td>Smith</td><td>60 pts</td></tr>
+      <tr><td>Master Smith</td><td>120 pts</td></tr>
+      <tr><td>Legend</td><td>200 pts</td></tr>
+    </table>
+
+    <button class="big-btn" id="startBtn" type="button">Light the forge</button>
   </div>
 </div>
 
-<div class="overlay" id="end-screen" hidden>
+<div class="overlay hidden" id="gameover">
   <div class="card">
-    <h2>Round over</h2>
-    <div class="big"><span id="finalscore">0</span> points</div>
-    <div class="rank" id="finalrank">Apprentice</div>
-    <div class="stats">
-      <div><b id="finalwords">0</b><span>words forged</span></div>
-      <div><b id="finalbest">—</b><span>best word</span></div>
-      <div><b id="finalbestscore">0</b><span>best score</span></div>
+    <h2>⏱ Time! The forge cools.</h2>
+    <p class="final-line">You scored <b id="final-score">0</b> points and reached the rank of
+    <b id="final-rank">Apprentice</b>.</p>
+    <div class="final-grid">
+      <div class="final-cell"><span class="stat-label">Words forged</span><span class="stat-value" id="final-words">0</span></div>
+      <div class="final-cell"><span class="stat-label">Best word</span><span class="stat-value" id="final-best">—</span></div>
+      <div class="final-cell"><span class="stat-label">Letters burned out</span><span class="stat-value" id="final-burned">0</span></div>
+      <div class="final-cell"><span class="stat-label">Rank</span><span class="stat-value" id="final-rank-cell">Apprentice</span></div>
     </div>
-    <p id="finalnote" style="text-align:center"></p>
-    <div class="btnrow"><button id="btn-again" type="button">Forge again</button></div>
+    <button class="big-btn" id="againBtn" type="button">Forge again</button>
   </div>
 </div>
 
-<p id="status" role="status" aria-live="polite"></p>
-<script type="module" src="./src/main.js"></script>
+<script src="src/words.js"></script>
+<script src="src/engine.js"></script>
+<script src="src/render.js"></script>
+<script src="src/shots.js"></script>
+<script src="src/main.js"></script>
 </body>
 </html>

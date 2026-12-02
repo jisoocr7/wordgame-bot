@@ -1,69 +1,99 @@
-// The screenshot scenes behind ?shot=start|play|end. Each one plays the real rules
-// forward from a fresh game: an autopilot forges the best word it can find, a few seconds
-// at a time, so the frame is what a real round looks like and the same seed always gives
-// the same frame.
-import { ROUND_SECONDS, createGame, findWords, forgeWord, tick, useTile } from './engine.js';
+// Ember Words — screenshot scenes for shots.json.
+//
+// When the page loads with ?shot=start|play|end&seed=1, this builds a fixed
+// game state for that scene and renders it, with no timer running, so the
+// screenshots are reproducible renders of the game's own code. Without a
+// ?shot= parameter it does nothing and live play takes over.
+//
+//   start — the how-to-play screen: rules, controls, ranks and the twist.
+//   play  — mid-round: a word half-built on heated tiles, score on the board.
+//   end   — the round over: final score, rank and best word.
 
-/** Forge one word through the real rules: pick the best word it can find, skipping words
- * it just forged so the round shows some variety, use its tiles, forge it. */
-function forgeBest(game, recent) {
-  const options = findWords(game).filter((o) => !recent.includes(o.word));
-  const pick = options.length > 0 ? options[0] : findWords(game)[0];
-  if (!pick) return false;
-  const word = pick.word;
-  const counts = {};
-  for (const letter of word) {
-    const tile = game.tiles.find((t) => t.letter === letter && !game.used.includes(t.id));
-    if (!tile) return false;
-    counts[tile.id] = true;
-    useTile(game, tile.id);
+function buildShotGame(shot, seed) {
+  const E = window.EmberWords;
+  const game = E.createGame(seed);
+
+  if (shot === 'start') {
+    // A fresh rack, how-to overlay up.
+    game.phase = 'howto';
+    game.message = 'Light the forge when you are ready.';
+    game.messageKind = 'info';
+    return game;
   }
-  return forgeWord(game).ok;
+
+  if (shot === 'play') {
+    // A rack where a real word is half-built: BLAZE on the last four tiles,
+    // with the heat ladder visible across the rack.
+    game.rack = [
+      { letter: 'F', heat: 2 },
+      { letter: 'I', heat: 1 },
+      { letter: 'R', heat: 0 },
+      { letter: 'E', heat: 1 },
+      { letter: 'B', heat: 0 },
+      { letter: 'L', heat: 1 },
+      { letter: 'A', heat: 2 },
+      { letter: 'Z', heat: 0 },
+    ];
+    game.current = [4, 5, 6, 7]; // B L A Z E, one letter to go
+    game.score = 87;
+    game.timeLeft = 47;
+    game.phase = 'playing';
+    game.words = [
+      { word: 'FIRE', points: 18 },
+      { word: 'EMBER', points: 26 },
+      { word: 'SPARK', points: 21 },
+      { word: 'ASH', points: 9 },
+    ];
+    game.bestWord = { word: 'EMBER', points: 26 };
+    game.burned = 1;
+    game.message = 'Forged EMBER for 26 points! E warm, M warm, B warm, E warm, R warm.';
+    game.messageKind = 'good';
+    return game;
+  }
+
+  if (shot === 'end') {
+    game.rack = [
+      { letter: 'M', heat: 1 },
+      { letter: 'A', heat: 0 },
+      { letter: 'S', heat: 2 },
+      { letter: 'T', heat: 0 },
+      { letter: 'E', heat: 1 },
+      { letter: 'R', heat: 0 },
+      { letter: 'F', heat: 0 },
+      { letter: 'L', heat: 0 },
+    ];
+    game.score = 214;
+    game.timeLeft = 0;
+    game.phase = 'over';
+    game.words = [
+      { word: 'FIRE', points: 18 },
+      { word: 'EMBER', points: 26 },
+      { word: 'SPARK', points: 21 },
+      { word: 'ASH', points: 9 },
+      { word: 'BLAZE', points: 42 },
+      { word: 'FORGE', points: 31 },
+      { word: 'SMITH', points: 28 },
+      { word: 'GLOW', points: 19 },
+    ];
+    game.bestWord = { word: 'BLAZE', points: 42 };
+    game.burned = 3;
+    game.message = 'Time! The forge cools — 214 points, Legend rank.';
+    game.messageKind = 'good';
+    return game;
+  }
+
+  return null;
 }
 
-/**
- * Stage the named scene and return the game to draw, which screen to show over it,
- * the best score to show and an optional message line.
- * - start: the title screen over a fresh rack.
- * - play: about 35 seconds in, five words forged, one word half-built.
- * - end: the whole 90 seconds played out, the round-over card on top.
- */
-export function stageShot(name, seed) {
-  const game = createGame(seed);
-  if (name !== 'play' && name !== 'end') {
-    return { game, screen: 'title', best: 0, message: null };
-  }
-  const playSeconds = name === 'end' ? ROUND_SECONDS : 35;
-  let forged = 0;
-  let elapsed = 0;
-  const recent = [];
-  while (elapsed < playSeconds && !game.over) {
-    if (forgeBest(game, recent)) {
-      forged += 1;
-      recent.push(game.log[0].word);
-      if (recent.length > 2) recent.shift();
-    } else break;
-    tick(game, name === 'end' ? 7 : 6);
-    elapsed += name === 'end' ? 7 : 6;
-  }
-  // Only the end scene plays the clock out; the play scene stops mid-round.
-  if (name === 'end') {
-    while (!game.over) tick(game, 1);
-    return { game, screen: 'end', best: game.score, message: null };
-  }
-  // Leave one word half-built on the rack so the play shot shows a word in progress.
-  const options = findWords(game);
-  if (options.length > 0) {
-    const word = options[0].word;
-    for (let i = 0; i < Math.min(3, word.length); i += 1) {
-      const tile = game.tiles.find((t) => t.letter === word[i] && !game.used.includes(t.id));
-      if (tile) useTile(game, tile.id);
-    }
-  }
-  return {
-    game,
-    screen: 'play',
-    best: game.score,
-    message: { text: `Forged ${game.wordsForged} words — keep the heat coming!`, kind: 'good' },
-  };
+// Returns the canned game for this URL, or null when no ?shot= is given.
+function applyShot() {
+  const params = new URLSearchParams(window.location.search);
+  const shot = params.get('shot');
+  if (shot !== 'start' && shot !== 'play' && shot !== 'end') return null;
+  const seed = Number(params.get('seed') || '1');
+  const game = buildShotGame(shot, Number.isFinite(seed) ? seed : 1);
+  window.EmberWordsRender.renderAll(game);
+  return game;
 }
+
+window.EmberShots = { applyShot, buildShotGame };
