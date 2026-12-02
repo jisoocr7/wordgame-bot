@@ -1,0 +1,192 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ember Words — forge words from hot letters</title>
+<link rel="icon" href="data:,">
+<style>
+  :root {
+    --ink: #f5ead9;
+    --dim: #c9b69a;
+    --bg: #17100b;
+    --panel: #241811;
+    --panel2: #2f2015;
+    --line: #4a3220;
+    --ember: #ff8a2a;
+    --flame: #ffc23d;
+    --hot: #ff5a1f;
+    --good: #8fe388;
+    --bad: #ff6b5e;
+    --tile: #3a2415;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: var(--bg); color: var(--ink);
+    font-family: system-ui, -apple-system, "Segoe UI", sans-serif; }
+  #app { max-width: 1020px; margin: 0 auto; padding: 18px 24px 24px; min-height: 100%; }
+  header { display: flex; align-items: baseline; justify-content: space-between; gap: 16px;
+    border-bottom: 2px solid var(--line); padding-bottom: 10px; }
+  h1 { font-family: Georgia, "Times New Roman", serif; font-size: 40px; margin: 0;
+    color: var(--flame); letter-spacing: 1px; }
+  h1 .sub { display: block; font-size: 15px; font-family: system-ui, sans-serif;
+    color: var(--dim); letter-spacing: 2px; text-transform: uppercase; margin-top: 2px; }
+  .meters { display: flex; gap: 18px; align-items: baseline; }
+  .meters .m { text-align: right; }
+  .meters .m b { font-size: 30px; }
+  .meters .m span { display: block; font-size: 11px; letter-spacing: 2px;
+    text-transform: uppercase; color: var(--dim); }
+  #timerbar { height: 10px; background: #33221666; border: 1px solid var(--line);
+    border-radius: 5px; margin: 12px 0 4px; overflow: hidden; }
+  #timerfill { height: 100%; width: 100%; background: linear-gradient(90deg, var(--ember), var(--flame)); }
+  #timertext { font-size: 13px; color: var(--dim); }
+  #target { font-size: 13px; color: var(--dim); margin-top: 2px; }
+  #target b { color: var(--flame); }
+
+  /* The rack of letter tiles. */
+  #rack { display: flex; gap: 10px; justify-content: center; margin: 26px 0 8px; }
+  .tile { width: 92px; height: 104px; border-radius: 12px; background: var(--tile);
+    border: 2px solid var(--line); display: flex; flex-direction: column; align-items: center;
+    justify-content: center; cursor: pointer; user-select: none; position: relative;
+    transition: transform .08s ease, border-color .08s ease; }
+  .tile:hover { transform: translateY(-4px); border-color: var(--ember); }
+  .tile.used { opacity: .28; cursor: default; transform: none; }
+  .tile .letter { font-family: Georgia, serif; font-size: 46px; line-height: 1; font-weight: bold; }
+  .tile .value { position: absolute; top: 6px; right: 9px; font-size: 13px; color: var(--dim); }
+  .tile .heat { margin-top: 6px; font-size: 15px; letter-spacing: 2px; color: #6b4a2e; }
+  .tile.heat1 { border-color: #a85a18; background: #4a2a12; }
+  .tile.heat1 .heat { color: var(--ember); }
+  .tile.heat2 { border-color: var(--hot); background: #57200d;
+    box-shadow: 0 0 18px #ff5a1f55; }
+  .tile.heat2 .heat { color: var(--hot); }
+  .tile.heat2 .letter { color: #ffd9a0; }
+
+  #current { min-height: 74px; text-align: center; margin: 6px 0 2px; }
+  #current .word { font-family: Georgia, serif; font-size: 52px; letter-spacing: 8px;
+    font-weight: bold; }
+  #current .word:empty::before { content: "type letters or click tiles"; font-size: 20px;
+    letter-spacing: 1px; color: #7a6248; font-family: system-ui, sans-serif; }
+  #current .worth { font-size: 16px; color: var(--flame); margin-top: 2px; }
+  #hint { text-align: center; color: var(--dim); font-size: 14px; margin: 2px 0 14px; }
+  #hint kbd { background: var(--panel2); border: 1px solid var(--line); border-radius: 4px;
+    padding: 1px 6px; font-family: inherit; }
+  #message { text-align: center; min-height: 26px; font-size: 17px; font-weight: 600; }
+  #message.good { color: var(--good); }
+  #message.bad { color: var(--bad); }
+  #message.info { color: var(--flame); }
+
+  #logwrap { display: flex; gap: 20px; margin-top: 10px; }
+  #log { flex: 1; background: var(--panel); border: 1px solid var(--line); border-radius: 12px;
+    padding: 12px 16px; min-height: 150px; }
+  #log h2, #bestword h2 { font-size: 12px; letter-spacing: 2px; text-transform: uppercase;
+    color: var(--dim); margin: 0 0 8px; }
+  #log ul { list-style: none; margin: 0; padding: 0; font-size: 17px; }
+  #log li { padding: 3px 0; border-bottom: 1px dashed #3d2a18; display: flex;
+    justify-content: space-between; }
+  #log li .pts { color: var(--flame); font-weight: 700; }
+  #log li.burn { color: var(--bad); font-size: 14px; }
+  #log .empty { color: #7a6248; font-size: 15px; }
+  #bestword { width: 250px; background: var(--panel); border: 1px solid var(--line);
+    border-radius: 12px; padding: 12px 16px; }
+  #bestword .bw { font-family: Georgia, serif; font-size: 30px; font-weight: bold; }
+  #bestword .bp { color: var(--flame); font-size: 16px; margin-top: 4px; }
+  #bestword .none { color: #7a6248; font-size: 15px; }
+
+  .btnrow { display: flex; gap: 10px; justify-content: center; margin-top: 16px; }
+  button { background: var(--ember); color: #241207; border: none; border-radius: 8px;
+    padding: 10px 20px; font-size: 16px; font-weight: 700; cursor: pointer; }
+  button.ghost { background: transparent; color: var(--ink); border: 1px solid var(--line); }
+  button:hover { filter: brightness(1.12); }
+
+  /* Overlays: title / how-to-play and end of round. */
+  .overlay { position: fixed; inset: 0; background: #120b06ee; display: flex;
+    align-items: center; justify-content: center; z-index: 10; }
+  .overlay[hidden] { display: none; }
+  .card { width: 640px; max-width: 92vw; background: var(--panel); border: 2px solid var(--line);
+    border-radius: 16px; padding: 26px 32px; }
+  .card h2 { font-family: Georgia, serif; font-size: 34px; color: var(--flame); margin: 0 0 4px; }
+  .card h3 { font-size: 13px; letter-spacing: 2px; text-transform: uppercase; color: var(--dim);
+    margin: 18px 0 6px; }
+  .card p, .card li { font-size: 16px; line-height: 1.5; }
+  .card ul { margin: 0; padding-left: 20px; }
+  .card .twist { border-left: 4px solid var(--ember); padding-left: 12px; }
+  .card .big { font-family: Georgia, serif; font-size: 44px; text-align: center; margin: 8px 0; }
+  .card .rank { text-align: center; color: var(--flame); font-size: 20px; font-weight: 700; }
+  .card .stats { display: flex; justify-content: space-around; text-align: center; margin: 14px 0; }
+  .card .stats b { display: block; font-size: 30px; }
+  .card .stats span { font-size: 12px; letter-spacing: 1px; text-transform: uppercase;
+    color: var(--dim); }
+  .shake { animation: shake .3s ease; }
+  @keyframes shake { 0%,100% { transform: translateX(0); } 25% { transform: translateX(-7px); }
+    75% { transform: translateX(7px); } }
+  #status { position: absolute; width: 1px; height: 1px; overflow: hidden;
+    clip-path: inset(50%); white-space: nowrap; }
+</style>
+</head>
+<body>
+<div id="app">
+  <header>
+    <h1>EMBER WORDS<span class="sub">forge words from hot letters</span></h1>
+    <div class="meters">
+      <div class="m"><b id="score">0</b><span>score</span></div>
+      <div class="m"><b id="words">0</b><span>words</span></div>
+      <div class="m"><b id="best">0</b><span>best</span></div>
+    </div>
+  </header>
+  <div id="timerbar"><div id="timerfill"></div></div>
+  <div id="timertext">90 seconds on the clock — forge as many words as you can.</div>
+  <div id="target">Next rank: <b>Smith at 60</b> · Master Smith at 120 · Legend at 200</div>
+
+  <div id="rack" role="group" aria-label="letter rack"></div>
+  <div id="current"><div class="word" id="currentword"></div><div class="worth" id="currentworth"></div></div>
+  <div id="hint">Type letters or click tiles &nbsp;·&nbsp; <kbd>Enter</kbd> forge &nbsp;·&nbsp; <kbd>Backspace</kbd> undo &nbsp;·&nbsp; <kbd>Esc</kbd> clear</div>
+  <div id="message" role="status"></div>
+
+  <div id="logwrap">
+    <div id="log"><h2>Forged words</h2><ul id="loglist"><li class="empty">No words yet — forge your first one.</li></ul></div>
+    <div id="bestword"><h2>Best word</h2><div id="bestwordbody"><div class="none">Nothing forged yet.</div></div></div>
+  </div>
+  <div class="btnrow">
+    <button id="btn-howto" class="ghost" type="button">How to play</button>
+    <button id="btn-new" class="ghost" type="button">New round</button>
+  </div>
+</div>
+
+<div class="overlay" id="title-screen">
+  <div class="card">
+    <h2>Ember Words</h2>
+    <p>Forge words from a rack of glowing letters before the 90-second timer burns out.</p>
+    <h3>How to play</h3>
+    <ul>
+      <li><b>Type letters</b> on your keyboard or <b>click tiles</b> to build a word. <b>Enter</b> forges it.</li>
+      <li>A forged word must be <b>3+ letters</b>, in the wordbook, and use each tile at most once.</li>
+      <li>Every letter has a point value. <b>Longer words and rarer letters score more.</b></li>
+    </ul>
+    <h3>The twist — hot letters</h3>
+    <p class="twist">A letter you forge <b>heats up</b>: warm letters score <b>double</b>, red-hot letters score <b>triple</b>.
+    Letters you leave alone <b>cool down</b>. But a red-hot letter forged once more <b>burns out</b> and is replaced
+    by a fresh cold letter. Ride the heat for big scores — or play it cool and keep your best letters.</p>
+    <h3>Ranks</h3>
+    <p>Apprentice under 60 · <b>Smith</b> at 60 · <b>Master Smith</b> at 120 · <b>Legend</b> at 200.</p>
+    <div class="btnrow"><button id="btn-start" type="button">Start forging — 90 seconds</button></div>
+  </div>
+</div>
+
+<div class="overlay" id="end-screen" hidden>
+  <div class="card">
+    <h2>Round over</h2>
+    <div class="big"><span id="finalscore">0</span> points</div>
+    <div class="rank" id="finalrank">Apprentice</div>
+    <div class="stats">
+      <div><b id="finalwords">0</b><span>words forged</span></div>
+      <div><b id="finalbest">—</b><span>best word</span></div>
+      <div><b id="finalbestscore">0</b><span>best score</span></div>
+    </div>
+    <p id="finalnote" style="text-align:center"></p>
+    <div class="btnrow"><button id="btn-again" type="button">Forge again</button></div>
+  </div>
+</div>
+
+<p id="status" role="status" aria-live="polite"></p>
+<script type="module" src="./src/main.js"></script>
+</body>
+</html>
